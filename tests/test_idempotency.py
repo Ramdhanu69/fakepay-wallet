@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 from helpers import assert_invariants, create_wallet, get_balance, send, top_up
 
@@ -92,3 +94,15 @@ def test_stored_409_replays_even_after_a_top_up(client, alice, session, wallets)
     assert second.headers["Idempotent-Replayed"] == "true"
     assert get_balance(client, alice, source) == 6000
     assert_invariants(session)
+
+
+def test_404_does_not_use_up_the_key(client, alice, wallets):
+    source, target = wallets
+
+    missing = send(client, alice, source, str(uuid.uuid4()), 100, KEY)
+    retry = send(client, alice, source, target, 100, KEY)
+
+    assert missing.status_code == 404
+    assert retry.status_code == 201
+    assert "Idempotent-Replayed" not in retry.headers
+    assert get_balance(client, alice, source) == 900
