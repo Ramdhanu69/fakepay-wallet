@@ -1,4 +1,5 @@
 import threading
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 from sqlalchemy import func, select
@@ -39,9 +40,14 @@ def assert_invariants(session) -> None:
     assert all(balance >= 0 for balance in balances.values())
 
 
-def send(client, headers, source_id, target_id, amount):
+def with_key(headers, key=None) -> dict[str, str]:
+    """Add an Idempotency-Key, a new one unless given."""
+    return headers | {"Idempotency-Key": key or str(uuid.uuid4())}
+
+
+def send(client, headers, source_id, target_id, amount, key=None):
     body = {"from_wallet_id": source_id, "to_wallet_id": target_id, "amount": amount}
-    return client.post("/transfers", json=body, headers=headers)
+    return client.post("/transfers", json=body, headers=with_key(headers, key))
 
 
 def run_parallel(calls) -> list:

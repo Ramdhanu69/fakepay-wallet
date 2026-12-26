@@ -70,3 +70,15 @@ def test_response_does_not_expose_the_recipients_balance(client, alice, bob, wal
         "created_at",
     }
     assert body["balance"] == 900  # the sender's
+
+
+@pytest.mark.parametrize("key", [None, "", "7 chars", "x" * 129])
+def test_missing_or_malformed_idempotency_key_rejected(client, alice, wallets, key):
+    source, target = wallets
+    headers = alice if key is None else alice | {"Idempotency-Key": key}
+    body = {"from_wallet_id": source, "to_wallet_id": target, "amount": 100}
+
+    response = client.post("/transfers", json=body, headers=headers)
+
+    assert response.status_code == 400
+    assert get_balance(client, alice, source) == 1000

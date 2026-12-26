@@ -57,14 +57,15 @@ def lock_wallets(session: Session, *wallet_ids: uuid.UUID) -> dict[uuid.UUID, Wa
     return {wallet.id: wallet for wallet in session.scalars(query)}
 
 
-def transfer(session: Session, user_id: uuid.UUID, data: TransferCreate) -> TransferOut:
+def transfer(session: Session, user_id: uuid.UUID, data: TransferCreate) -> tuple[int, dict]:
+    """Move money inside the caller's transaction and return the status and body to store."""
     wallets = lock_wallets(session, data.from_wallet_id, data.to_wallet_id)
     source = wallets.get(data.from_wallet_id)
     target = wallets.get(data.to_wallet_id)
     if source is None or source.owner_id != user_id or target is None:
         raise HTTPException(404, "wallet not found")
     if source.balance < data.amount:
-        raise HTTPException(409, "insufficient funds")
+        return 409, {"detail": "insufficient funds"}
 
     transfer = Transfer(from_wallet_id=source.id, to_wallet_id=target.id, amount=data.amount)
     source.balance -= data.amount
@@ -80,7 +81,6 @@ def transfer(session: Session, user_id: uuid.UUID, data: TransferCreate) -> Tran
                 balance_after=wallet.balance,
             )
         )
-    # built before the commit: afterwards the balance may already have moved on
     result = TransferOut(
         id=transfer.id,
         from_wallet_id=source.id,
@@ -89,5 +89,4 @@ def transfer(session: Session, user_id: uuid.UUID, data: TransferCreate) -> Tran
         balance=source.balance,
         created_at=transfer.created_at,
     )
-    session.commit()
-    return result
+    return 201, result.model_dump(mode="json")

@@ -1,8 +1,10 @@
 import json
 import uuid
+from collections.abc import Callable
 from hashlib import sha256
 
 from fastapi import HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -48,3 +50,26 @@ def store_response(
         .where(IdempotencyKey.user_id == user_id, IdempotencyKey.key == key)
         .values(status_code=status_code, response_body=body)
     )
+
+
+def run_once(
+    session: Session,
+    user_id: uuid.UUID,
+    key: str,
+    request_hash: str,
+    action: Callable[[], tuple[int, dict]],
+) -> JSONResponse:
+    """Run the action and store its response in one transaction, or replay the stored one.
+
+    The action returns a status and a body to keep. If it raises, everything is rolled back
+    and the key stays unused.
+    """
+    with session.begin():
+        if not claim_key(session, user_id, key, request_hash):
+            used = get_used_key(session, user_id, key, request_hash)
+            return JSONResponse(
+                used.response_body, used.status_code, headers={"Idempotent-Replayed": "true"}
+            )
+        status_code, body = action()
+        store_response(session, user_id, key, status_code, body)
+    return JSONResponse(body, status_code)
