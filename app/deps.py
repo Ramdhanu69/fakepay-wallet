@@ -1,7 +1,7 @@
 from collections.abc import Iterator
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, Header, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer
 from jwt import InvalidTokenError
 from sqlalchemy.orm import Session
@@ -37,3 +37,12 @@ def get_current_user(request: Request, token: Annotated[str, Depends(oauth2_sche
 
 SessionDep = Annotated[Session, Depends(get_session)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_idempotency_key(idempotency_key: Annotated[str | None, Header()] = None) -> str:
+    if idempotency_key is None or not 8 <= len(idempotency_key) <= 128:
+        raise HTTPException(400, "Idempotency-Key header must be 8 to 128 characters")
+    return idempotency_key
+
+
+IdempotencyKeyHeader = Annotated[str, Depends(get_idempotency_key)]
