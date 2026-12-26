@@ -1,7 +1,28 @@
 import json
+import uuid
 from hashlib import sha256
+
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from app.models import IdempotencyKey
 
 
 def hash_request(method: str, path: str, body: dict) -> str:
     """Identify a request by its content; the order of the body's fields does not matter."""
     return sha256(json.dumps([method, path, body], sort_keys=True).encode()).hexdigest()
+
+
+def claim_key(session: Session, user_id: uuid.UUID, key: str, request_hash: str) -> bool:
+    """Reserve the key for this transaction, or return False if it was already used.
+
+    Waits here while another transaction holds the same key: if that one commits the key is
+    used, if it rolls back this one gets it.
+    """
+    query = (
+        insert(IdempotencyKey)
+        .values(user_id=user_id, key=key, request_hash=request_hash)
+        .on_conflict_do_nothing(index_elements=["user_id", "key"])
+        .returning(IdempotencyKey.key)
+    )
+    return session.scalar(query) is not None
