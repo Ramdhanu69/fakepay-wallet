@@ -90,3 +90,13 @@ class EntryOut(BaseModel):
     delta: int
     balance_after: int  # of the wallet being listed, never the counterparty's
     created_at: datetime
+
+
+class ErrorOut(BaseModel):
+    detail: str
+
+
+# error responses shared by several routes, for the OpenAPI docs
+UNAUTHORIZED = {401: {"model": ErrorOut, "description": "Missing, invalid or expired token"}}
+WALLET_NOT_FOUND = {404: {"model": ErrorOut, "description": "No such wallet, or not yours"}}
+BAD_KEY = {400: {"model": ErrorOut, "description": "Missing or malformed Idempotency-Key"}}

@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.config import Settings
 from app.db import make_engine, make_session_factory
 from app.routers import auth, transfers, wallets
+from app.schemas import ErrorOut
 
 
 def invalid_request(request: Request, error: RequestValidationError) -> Response:
@@ -35,7 +36,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(wallets.router)
     app.include_router(transfers.router)
 
-    @app.get("/health")
+    @app.get(
+        "/health",
+        tags=["health"],
+        summary="Check the API and its database",
+        responses={503: {"model": ErrorOut, "description": "Database unavailable"}},
+    )
     def health():
         try:
             with app.state.session_factory() as session:

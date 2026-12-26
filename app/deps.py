@@ -39,7 +39,11 @@ SessionDep = Annotated[Session, Depends(get_session)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-def get_idempotency_key(idempotency_key: Annotated[str | None, Header()] = None) -> str:
+def get_idempotency_key(
+    idempotency_key: Annotated[
+        str | None, Header(description="Required, 8 to 128 characters")
+    ] = None,
+) -> str:
     if idempotency_key is None or not 8 <= len(idempotency_key) <= 128:
         raise HTTPException(400, "Idempotency-Key header must be 8 to 128 characters")
     return idempotency_key
