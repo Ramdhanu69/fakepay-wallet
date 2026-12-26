@@ -1,3 +1,6 @@
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 from sqlalchemy import func, select
 
 from app.models import LedgerEntry, Transfer, Wallet
@@ -39,3 +42,15 @@ def assert_invariants(session) -> None:
 def send(client, headers, source_id, target_id, amount):
     body = {"from_wallet_id": source_id, "to_wallet_id": target_id, "amount": amount}
     return client.post("/transfers", json=body, headers=headers)
+
+
+def run_parallel(calls) -> list:
+    """Run every call in its own thread, released at the same moment, and return the results."""
+    barrier = threading.Barrier(len(calls))
+
+    def run(call):
+        barrier.wait()
+        return call()
+
+    with ThreadPoolExecutor(len(calls)) as pool:
+        return list(pool.map(run, calls))

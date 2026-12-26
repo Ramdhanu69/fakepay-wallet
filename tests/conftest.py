@@ -1,6 +1,11 @@
+import socket
+import threading
+import time
 from pathlib import Path
 
+import httpx
 import pytest
+import uvicorn
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import text
@@ -72,3 +77,21 @@ def alice(session, settings):
 @pytest.fixture
 def bob(session, settings):
     return add_user(session, settings, "bob@example.com")
+
+
+@pytest.fixture
+def live_client(settings):
+    """A client for a real uvicorn server, so that requests really run in parallel."""
+    server = uvicorn.Server(uvicorn.Config(create_app(settings), log_level="warning"))
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))  # any free port
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        thread.start()
+        while not server.started:
+            assert thread.is_alive(), "uvicorn did not start"
+            time.sleep(0.01)
+        url = f"http://127.0.0.1:{sock.getsockname()[1]}"
+        with httpx.Client(base_url=url, timeout=30) as client:
+            yield client
+        server.should_exit = True
+        thread.join()
