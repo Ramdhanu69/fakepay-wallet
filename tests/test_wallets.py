@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 from helpers import create_wallet
 
@@ -32,3 +34,23 @@ def test_list_returns_only_own_wallets_oldest_first(client, alice, bob):
 
 def test_list_is_empty_without_wallets(client, alice):
     assert client.get("/wallets", headers=alice).json() == []
+
+
+def test_get_own_wallet(client, alice):
+    wallet_id = create_wallet(client, alice, "main")
+
+    response = client.get(f"/wallets/{wallet_id}", headers=alice)
+
+    assert response.status_code == 200
+    assert response.json()["id"] == wallet_id
+    assert response.json()["name"] == "main"
+
+
+def test_other_users_wallet_looks_like_a_missing_one(client, alice, bob):
+    wallet_id = create_wallet(client, alice)
+
+    not_yours = client.get(f"/wallets/{wallet_id}", headers=bob)
+    missing = client.get(f"/wallets/{uuid.uuid4()}", headers=bob)
+
+    assert not_yours.status_code == missing.status_code == 404
+    assert not_yours.json() == missing.json() == {"detail": "wallet not found"}
