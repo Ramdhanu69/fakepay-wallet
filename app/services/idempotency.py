@@ -2,6 +2,7 @@ import json
 import uuid
 from hashlib import sha256
 
+from fastapi import HTTPException
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -26,3 +27,13 @@ def claim_key(session: Session, user_id: uuid.UUID, key: str, request_hash: str)
         .returning(IdempotencyKey.key)
     )
     return session.scalar(query) is not None
+
+
+def get_used_key(
+    session: Session, user_id: uuid.UUID, key: str, request_hash: str
+) -> IdempotencyKey:
+    """Return the stored response for a used key, or 422 if it belongs to another request."""
+    used = session.get_one(IdempotencyKey, (user_id, key))
+    if used.request_hash != request_hash:
+        raise HTTPException(422, "Idempotency-Key was already used for a different request")
+    return used
