@@ -16,6 +16,12 @@ Email = Annotated[
 ]
 
 
+MAX_AMOUNT = 1_000_000  # paise
+
+# strict: 1.0, "1" and true are not integers
+Amount = Annotated[int, Field(strict=True, gt=0, le=MAX_AMOUNT)]
+
+
 class RequestBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -50,3 +56,7 @@ class WalletOut(BaseModel):
     name: str
     balance: int  # paise
     created_at: datetime
+
+
+class TopUpCreate(RequestBody):
+    amount: Amount
