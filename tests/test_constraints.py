@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from app.models import Transfer, User, Wallet
+from app.models import IdempotencyKey, Transfer, User, Wallet
 
 
 def add_user(session, email="a@example.com") -> User:
@@ -41,3 +41,19 @@ def test_self_transfer_rejected(session):
     session.add(Transfer(from_wallet_id=wallet.id, to_wallet_id=wallet.id, amount=1))
 
     assert_violates("ck_transfers_different_wallets", session.flush)
+
+
+def test_duplicate_email_rejected(session):
+    add_user(session)
+
+    assert_violates("uq_users_email", lambda: add_user(session))
+
+
+def test_duplicate_idempotency_key_rejected(session):
+    user = add_user(session)
+    session.add(IdempotencyKey(user_id=user.id, key="key-0001", request_hash="x"))
+    session.flush()
+    session.expunge_all()  # so the second insert reaches the database
+    session.add(IdempotencyKey(user_id=user.id, key="key-0001", request_hash="x"))
+
+    assert_violates("pk_idempotency_keys", session.flush)
