@@ -1,7 +1,30 @@
-from helpers import run_parallel
+from collections import Counter
+
+import pytest
+from helpers import (
+    assert_invariants,
+    create_wallet,
+    get_balance,
+    run_parallel,
+    send,
+    top_up,
+)
 
 
 def test_live_server_answers_parallel_requests(live_client):
     responses = run_parallel([lambda: live_client.get("/health")] * 20)
 
     assert [response.status_code for response in responses] == [200] * 20
+
+
+@pytest.mark.xfail(strict=False, reason="transfers do not lock the wallets yet")
+def test_double_spend(live_client, alice, bob, session):
+    source, target = create_wallet(live_client, alice), create_wallet(live_client, bob)
+    top_up(live_client, alice, source, 1000)
+
+    responses = run_parallel([lambda: send(live_client, alice, source, target, 1000)] * 10)
+
+    assert Counter(response.status_code for response in responses) == {201: 1, 409: 9}
+    assert get_balance(live_client, alice, source) == 0
+    assert get_balance(live_client, bob, target) == 1000
+    assert_invariants(session)
