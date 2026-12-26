@@ -1,6 +1,5 @@
 from collections import Counter
 
-import pytest
 from helpers import (
     assert_invariants,
     create_wallet,
@@ -17,7 +16,6 @@ def test_live_server_answers_parallel_requests(live_client):
     assert [response.status_code for response in responses] == [200] * 20
 
 
-@pytest.mark.xfail(strict=False, reason="transfers do not lock the wallets yet")
 def test_double_spend(live_client, alice, bob, session):
     source, target = create_wallet(live_client, alice), create_wallet(live_client, bob)
     top_up(live_client, alice, source, 1000)

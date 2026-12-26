@@ -43,10 +43,24 @@ def top_up(session: Session, user_id: uuid.UUID, wallet_id: uuid.UUID, amount: i
     return result
 
 
+def lock_wallets(session: Session, *wallet_ids: uuid.UUID) -> dict[uuid.UUID, Wallet]:
+    """Lock wallets until the transaction ends and return them by id."""
+    query = (
+        select(Wallet)
+        .where(Wallet.id.in_(wallet_ids))
+        # always the same order, so opposite transfers cannot wait for each other
+        .order_by(Wallet.id)
+        .with_for_update()
+        # overwrite any balance the session read before it got the lock
+        .execution_options(populate_existing=True)
+    )
+    return {wallet.id: wallet for wallet in session.scalars(query)}
+
+
 def transfer(session: Session, user_id: uuid.UUID, data: TransferCreate) -> TransferOut:
-    # Naive on purpose: nothing stops two requests from reading the same balance.
-    source = session.get(Wallet, data.from_wallet_id)
-    target = session.get(Wallet, data.to_wallet_id)
+    wallets = lock_wallets(session, data.from_wallet_id, data.to_wallet_id)
+    source = wallets.get(data.from_wallet_id)
+    target = wallets.get(data.to_wallet_id)
     if source is None or source.owner_id != user_id or target is None:
         raise HTTPException(404, "wallet not found")
     if source.balance < data.amount:
