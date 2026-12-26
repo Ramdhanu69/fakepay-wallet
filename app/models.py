@@ -37,3 +37,18 @@ class Wallet(Base):
     name: Mapped[str]
     balance: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))  # paise
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Transfer(Base):
+    __tablename__ = "transfers"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="amount_positive"),
+        # passes when from_wallet_id is NULL, which is a top-up
+        CheckConstraint("from_wallet_id <> to_wallet_id", name="different_wallets"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    from_wallet_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("wallets.id"))
+    to_wallet_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("wallets.id"))
+    amount: Mapped[int] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
