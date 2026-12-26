@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 # control characters are refused: Postgres text cannot store NUL
 Email = Annotated[
@@ -69,3 +69,15 @@ class TransferOut(BaseModel):
     amount: int
     balance: int  # the caller's wallet after this transfer, never the recipient's
     created_at: datetime
+
+
+class TransferCreate(RequestBody):
+    from_wallet_id: uuid.UUID
+    to_wallet_id: uuid.UUID
+    amount: Amount
+
+    @model_validator(mode="after")
+    def wallets_differ(self) -> Self:
+        if self.from_wallet_id == self.to_wallet_id:
+            raise ValueError("cannot transfer to the same wallet")
+        return self
