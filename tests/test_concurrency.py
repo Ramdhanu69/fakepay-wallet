@@ -38,3 +38,22 @@ def test_parallel_sends_stop_at_zero(live_client, alice, bob, session):
     assert get_balance(live_client, alice, source) == 0
     assert get_balance(live_client, bob, target) == 1000
     assert_invariants(session)
+
+
+def test_opposite_transfers_do_not_deadlock(live_client, alice, bob, session):
+    one, two = create_wallet(live_client, alice), create_wallet(live_client, bob)
+    top_up(live_client, alice, one, 1000)
+    top_up(live_client, bob, two, 1000)
+
+    responses = run_parallel(
+        [
+            lambda: send(live_client, alice, one, two, 10),
+            lambda: send(live_client, bob, two, one, 10),
+        ]
+        * 25
+    )
+
+    assert Counter(response.status_code for response in responses) == {201: 50}
+    assert get_balance(live_client, alice, one) == 1000
+    assert get_balance(live_client, bob, two) == 1000
+    assert_invariants(session)
