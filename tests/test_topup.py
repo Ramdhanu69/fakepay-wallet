@@ -1,9 +1,10 @@
 import uuid
 
-from helpers import create_wallet, get_balance, top_up
-from sqlalchemy import select
+import pytest
+from helpers import assert_invariants, create_wallet, get_balance, top_up
+from sqlalchemy import select, update
 
-from app.models import LedgerEntry, Transfer
+from app.models import LedgerEntry, Transfer, Wallet
 
 
 def test_top_up_adds_money_and_a_ledger_entry(client, alice, session):
@@ -41,3 +42,18 @@ def test_top_up_over_the_limit_rejected(client, alice):
     assert top_up(client, alice, wallet_id, 1_000_000).status_code == 201
     assert top_up(client, alice, wallet_id, 1_000_001).status_code == 422
     assert get_balance(client, alice, wallet_id) == 1_000_000
+
+
+def test_top_up_keeps_invariants(client, alice, bob, session):
+    top_up(client, alice, create_wallet(client, alice), 100)
+    top_up(client, bob, create_wallet(client, bob), 250)
+
+    assert_invariants(session)
+
+
+def test_invariant_check_notices_money_from_nowhere(client, alice, session):
+    top_up(client, alice, create_wallet(client, alice), 100)
+    session.execute(update(Wallet).values(balance=Wallet.balance + 1))
+
+    with pytest.raises(AssertionError):
+        assert_invariants(session)

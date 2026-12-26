@@ -1,3 +1,8 @@
+from sqlalchemy import func, select
+
+from app.models import LedgerEntry, Transfer, Wallet
+
+
 def create_wallet(client, headers, name="main") -> str:
     """Create a wallet and return its id."""
     response = client.post("/wallets", json={"name": name}, headers=headers)
@@ -11,3 +16,21 @@ def top_up(client, headers, wallet_id, amount):
 
 def get_balance(client, headers, wallet_id) -> int:
     return client.get(f"/wallets/{wallet_id}", headers=headers).json()["balance"]
+
+
+def assert_invariants(session) -> None:
+    """Check that no money appeared, disappeared or went below zero."""
+    balances = dict(session.execute(select(Wallet.id, Wallet.balance)).all())
+    deltas = dict(
+        session.execute(
+            select(LedgerEntry.wallet_id, func.sum(LedgerEntry.delta)).group_by(
+                LedgerEntry.wallet_id
+            )
+        ).all()
+    )
+    topped_up = session.scalar(
+        select(func.coalesce(func.sum(Transfer.amount), 0)).where(Transfer.from_wallet_id.is_(None))
+    )
+    assert balances == {wallet_id: deltas.get(wallet_id, 0) for wallet_id in balances}
+    assert sum(balances.values()) == topped_up
+    assert all(balance >= 0 for balance in balances.values())
