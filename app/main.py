@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import Settings
 from app.db import make_engine, make_session_factory
@@ -20,6 +22,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/health")
     def health():
+        try:
+            with app.state.session_factory() as session:
+                session.execute(text("SELECT 1"))
+        except SQLAlchemyError:
+            raise HTTPException(503, "database unavailable") from None
         return {"status": "ok"}
 
     return app
