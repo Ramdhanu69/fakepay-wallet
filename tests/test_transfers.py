@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 from helpers import assert_invariants, create_wallet, get_balance, send, top_up
 from sqlalchemy import select
@@ -38,3 +40,33 @@ def test_insufficient_funds_changes_nothing(client, alice, bob, session, wallets
     assert get_balance(client, bob, target) == 0
     assert session.scalars(select(Transfer).where(Transfer.from_wallet_id.is_not(None))).all() == []
     assert_invariants(session)
+
+
+def test_cannot_send_from_another_users_wallet(client, alice, bob, wallets):
+    source, target = wallets
+
+    not_yours = send(client, bob, source, target, 100)
+    missing_source = send(client, bob, str(uuid.uuid4()), target, 100)
+    missing_target = send(client, alice, source, str(uuid.uuid4()), 100)
+
+    for response in (not_yours, missing_source, missing_target):
+        assert response.status_code == 404
+        assert response.json() == {"detail": "wallet not found"}
+    assert get_balance(client, alice, source) == 1000
+
+
+def test_response_does_not_expose_the_recipients_balance(client, alice, bob, wallets):
+    source, target = wallets
+    top_up(client, bob, target, 54321)
+
+    body = send(client, alice, source, target, 100).json()
+
+    assert body.keys() == {
+        "id",
+        "from_wallet_id",
+        "to_wallet_id",
+        "amount",
+        "balance",
+        "created_at",
+    }
+    assert body["balance"] == 900  # the sender's
