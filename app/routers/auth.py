@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordRequestForm
 
-from app.deps import SessionDep
+from app.deps import CurrentUser, SessionDep
 from app.models import User
 from app.schemas import TokenOut, UserCreate, UserOut
 from app.security import create_access_token
@@ -25,3 +25,8 @@ def login(
     if user is None:
         raise HTTPException(401, "wrong email or password", headers={"WWW-Authenticate": "Bearer"})
     return TokenOut(access_token=create_access_token(user.id, request.app.state.jwt_secret))
+
+
+@router.get("/me", response_model=UserOut)
+def me(user: CurrentUser) -> User:
+    return user
