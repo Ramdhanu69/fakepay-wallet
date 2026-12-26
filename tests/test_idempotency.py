@@ -50,3 +50,14 @@ def test_replayed_transfer_moves_money_once(client, alice, bob, session, wallets
     assert get_balance(client, alice, source) == 900
     assert get_balance(client, bob, target) == 100
     assert_invariants(session)
+
+
+def test_same_key_with_a_different_body_rejected(client, alice, session, wallets):
+    source, target = wallets
+    send(client, alice, source, target, 100, KEY)
+
+    response = send(client, alice, source, target, 101, KEY)
+
+    assert response.status_code == 422
+    assert get_balance(client, alice, source) == 900
+    assert_invariants(session)
