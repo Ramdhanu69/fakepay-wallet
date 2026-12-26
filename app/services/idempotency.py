@@ -3,6 +3,7 @@ import uuid
 from hashlib import sha256
 
 from fastapi import HTTPException
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -37,3 +38,13 @@ def get_used_key(
     if used.request_hash != request_hash:
         raise HTTPException(422, "Idempotency-Key was already used for a different request")
     return used
+
+
+def store_response(
+    session: Session, user_id: uuid.UUID, key: str, status_code: int, body: dict
+) -> None:
+    session.execute(
+        update(IdempotencyKey)
+        .where(IdempotencyKey.user_id == user_id, IdempotencyKey.key == key)
+        .values(status_code=status_code, response_body=body)
+    )
