@@ -9,7 +9,8 @@ from alembic import command
 from app.config import Settings
 from app.db import make_engine, make_session_factory
 from app.main import create_app
-from app.models import Base
+from app.models import Base, User
+from app.security import create_access_token
 
 
 @pytest.fixture(scope="session")
@@ -51,3 +52,23 @@ def session(engine):
 def client(settings):
     with TestClient(create_app(settings)) as client:
         yield client
+
+
+def add_user(session, settings, email) -> dict[str, str]:
+    """Add a user and return their auth header. Skips the slow password hash and login."""
+    user = User(email=email, password_hash="unused")
+    session.add(user)
+    session.commit()
+    token = create_access_token(user.id, settings.jwt_secret.get_secret_value())
+    session.commit()  # reading user.id opened a transaction
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def alice(session, settings):
+    return add_user(session, settings, "alice@example.com")
+
+
+@pytest.fixture
+def bob(session, settings):
+    return add_user(session, settings, "bob@example.com")

@@ -1,0 +1,13 @@
+from fastapi import APIRouter
+
+from app.deps import CurrentUser, SessionDep
+from app.models import Wallet
+from app.schemas import WalletCreate, WalletOut
+from app.services import wallets
+
+router = APIRouter(prefix="/wallets", tags=["wallets"])
+
+
+@router.post("", status_code=201, response_model=WalletOut)
+def create_wallet(data: WalletCreate, user: CurrentUser, session: SessionDep) -> Wallet:
+    return wallets.create_wallet(session, user.id, data)
