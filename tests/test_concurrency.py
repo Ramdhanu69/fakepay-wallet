@@ -26,3 +26,15 @@ def test_double_spend(live_client, alice, bob, session):
     assert get_balance(live_client, alice, source) == 0
     assert get_balance(live_client, bob, target) == 1000
     assert_invariants(session)
+
+
+def test_parallel_sends_stop_at_zero(live_client, alice, bob, session):
+    source, target = create_wallet(live_client, alice), create_wallet(live_client, bob)
+    top_up(live_client, alice, source, 1000)
+
+    responses = run_parallel([lambda: send(live_client, alice, source, target, 100)] * 20)
+
+    assert Counter(response.status_code for response in responses) == {201: 10, 409: 10}
+    assert get_balance(live_client, alice, source) == 0
+    assert get_balance(live_client, bob, target) == 1000
+    assert_invariants(session)
