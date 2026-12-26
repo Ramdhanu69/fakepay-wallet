@@ -4,8 +4,8 @@ from fastapi import APIRouter
 
 from app.deps import CurrentUser, SessionDep
 from app.models import Wallet
-from app.schemas import WalletCreate, WalletOut
-from app.services import wallets
+from app.schemas import TopUpCreate, TransferOut, WalletCreate, WalletOut
+from app.services import transfers, wallets
 
 router = APIRouter(prefix="/wallets", tags=["wallets"])
 
@@ -23,3 +23,10 @@ def list_wallets(user: CurrentUser, session: SessionDep) -> list[Wallet]:
 @router.get("/{wallet_id}", response_model=WalletOut)
 def get_wallet(wallet_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> Wallet:
     return wallets.get_owned_wallet(session, user.id, wallet_id)
+
+
+@router.post("/{wallet_id}/topup", status_code=201)
+def top_up(
+    wallet_id: uuid.UUID, data: TopUpCreate, user: CurrentUser, session: SessionDep
+) -> TransferOut:
+    return transfers.top_up(session, user.id, wallet_id, data.amount)
