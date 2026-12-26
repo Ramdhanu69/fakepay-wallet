@@ -73,3 +73,26 @@ def test_parallel_requests_with_one_key_move_money_once(live_client, alice, bob,
     assert get_balance(live_client, alice, source) == 900
     assert get_balance(live_client, bob, target) == 100
     assert_invariants(session)
+
+
+def test_parallel_top_ups_with_one_key_add_money_once(live_client, alice, session):
+    wallet_id = create_wallet(live_client, alice)
+
+    responses = run_parallel(
+        [lambda: top_up(live_client, alice, wallet_id, 100, "key-00000001")] * 20
+    )
+
+    assert Counter(response.status_code for response in responses) == {201: 20}
+    assert len({response.json()["id"] for response in responses}) == 1
+    assert get_balance(live_client, alice, wallet_id) == 100
+    assert_invariants(session)
+
+
+def test_parallel_top_ups_with_different_keys_all_count(live_client, alice, session):
+    wallet_id = create_wallet(live_client, alice)
+
+    responses = run_parallel([lambda: top_up(live_client, alice, wallet_id, 100)] * 20)
+
+    assert Counter(response.status_code for response in responses) == {201: 20}
+    assert get_balance(live_client, alice, wallet_id) == 2000
+    assert_invariants(session)

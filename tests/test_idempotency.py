@@ -106,3 +106,25 @@ def test_404_does_not_use_up_the_key(client, alice, wallets):
     assert retry.status_code == 201
     assert "Idempotent-Replayed" not in retry.headers
     assert get_balance(client, alice, source) == 900
+
+
+def test_replayed_top_up_adds_money_once(client, alice, session, wallets):
+    source, _ = wallets
+
+    first = top_up(client, alice, source, 250, KEY)
+    second = top_up(client, alice, source, 250, KEY)
+
+    assert first.status_code == second.status_code == 201
+    assert first.json() == second.json()
+    assert second.headers["Idempotent-Replayed"] == "true"
+    assert get_balance(client, alice, source) == 1250
+    assert_invariants(session)
+
+
+def test_top_up_key_is_tied_to_the_wallet(client, alice, wallets):
+    source, _ = wallets
+    other = create_wallet(client, alice)
+    top_up(client, alice, source, 250, KEY)
+
+    assert top_up(client, alice, other, 250, KEY).status_code == 422
+    assert get_balance(client, alice, other) == 0
