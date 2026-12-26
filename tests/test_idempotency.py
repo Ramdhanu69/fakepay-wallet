@@ -78,3 +78,17 @@ def test_two_users_can_use_the_same_key(client, alice, bob, session, wallets):
     assert from_bob.json()["id"] != from_alice.json()["id"]
     assert get_balance(client, alice, source) == 950
     assert_invariants(session)
+
+
+def test_stored_409_replays_even_after_a_top_up(client, alice, session, wallets):
+    source, target = wallets
+    first = send(client, alice, source, target, 2000, KEY)
+    top_up(client, alice, source, 5000)
+
+    second = send(client, alice, source, target, 2000, KEY)
+
+    assert first.status_code == second.status_code == 409
+    assert first.json() == second.json() == {"detail": "insufficient funds"}
+    assert second.headers["Idempotent-Replayed"] == "true"
+    assert get_balance(client, alice, source) == 6000
+    assert_invariants(session)
