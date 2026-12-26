@@ -57,3 +57,19 @@ def test_opposite_transfers_do_not_deadlock(live_client, alice, bob, session):
     assert get_balance(live_client, alice, one) == 1000
     assert get_balance(live_client, bob, two) == 1000
     assert_invariants(session)
+
+
+def test_parallel_requests_with_one_key_move_money_once(live_client, alice, bob, session):
+    source, target = create_wallet(live_client, alice), create_wallet(live_client, bob)
+    top_up(live_client, alice, source, 1000)
+
+    responses = run_parallel(
+        [lambda: send(live_client, alice, source, target, 100, "key-00000001")] * 20
+    )
+
+    assert Counter(response.status_code for response in responses) == {201: 20}
+    assert len({response.json()["id"] for response in responses}) == 1
+    assert sum("Idempotent-Replayed" in response.headers for response in responses) == 19
+    assert get_balance(live_client, alice, source) == 900
+    assert get_balance(live_client, bob, target) == 100
+    assert_invariants(session)
