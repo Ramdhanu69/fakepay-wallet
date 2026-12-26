@@ -1,11 +1,12 @@
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
 
 from app.deps import CurrentUser, IdempotencyKeyHeader, SessionDep
 from app.models import Wallet
-from app.schemas import TopUpCreate, TransferOut, WalletCreate, WalletOut
+from app.schemas import EntryOut, TopUpCreate, TransferOut, WalletCreate, WalletOut
 from app.services import transfers, wallets
 from app.services.idempotency import hash_request, run_once
 
@@ -44,3 +45,14 @@ def top_up(
         request_hash,
         lambda: transfers.top_up(session, user.id, wallet_id, data.amount),
     )
+
+
+@router.get("/{wallet_id}/entries")
+def list_entries(
+    wallet_id: uuid.UUID,
+    user: CurrentUser,
+    session: SessionDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    before: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
+) -> list[EntryOut]:
+    return wallets.list_entries(session, user.id, wallet_id, limit, before)
