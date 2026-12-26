@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import Settings
 from app.db import make_engine, make_session_factory
+from app.routers import auth
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -19,6 +20,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="fakepay-wallet", lifespan=lifespan)
     app.state.session_factory = make_session_factory(engine)
+    app.include_router(auth.router)
 
     @app.get("/health")
     def health():
