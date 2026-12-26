@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.models import User
 from app.security import decode_access_token
@@ -87,3 +87,37 @@ def test_unknown_email_still_verifies_a_hash(client, monkeypatch):
 
 def test_login_with_nul_in_email_rejected(client):
     assert login(client, "a\x00@example.com").status_code == 401
+
+
+def get_me(client, token):
+    return client.get("/me", headers={"Authorization": f"Bearer {token}"})
+
+
+def test_me_returns_the_caller(client):
+    user = register(client).json()
+    register(client, "b@example.com")
+
+    response = get_me(client, login(client).json()["access_token"])
+
+    assert response.status_code == 200
+    assert response.json() == user
+
+
+def test_me_without_token_rejected(client):
+    response = client.get("/me")
+
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+
+
+def test_me_with_bad_token_rejected(client):
+    assert get_me(client, "not.a.token").status_code == 401
+
+
+def test_me_for_deleted_user_rejected(client, session):
+    register(client)
+    token = login(client).json()["access_token"]
+    session.execute(delete(User))
+    session.commit()
+
+    assert get_me(client, token).status_code == 401
