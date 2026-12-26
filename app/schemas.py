@@ -29,3 +29,8 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: str
     created_at: datetime
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"

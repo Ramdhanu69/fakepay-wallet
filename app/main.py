@@ -20,6 +20,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="fakepay-wallet", lifespan=lifespan)
     app.state.session_factory = make_session_factory(engine)
+    app.state.jwt_secret = settings.jwt_secret.get_secret_value()
     app.include_router(auth.router)
 
     @app.get("/health")
