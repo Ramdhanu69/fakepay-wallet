@@ -34,3 +34,19 @@ class UserOut(BaseModel):
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class WalletCreate(RequestBody):
+    name: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=100, pattern=r"^\P{Cc}+$"
+        ),
+    ]
+
+
+class WalletOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    balance: int  # paise
+    created_at: datetime
