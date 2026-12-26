@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import LedgerEntry, Transfer, Wallet
-from app.schemas import TransferOut
+from app.schemas import TransferCreate, TransferOut
 
 
 def top_up(session: Session, user_id: uuid.UUID, wallet_id: uuid.UUID, amount: int) -> TransferOut:
@@ -37,6 +37,42 @@ def top_up(session: Session, user_id: uuid.UUID, wallet_id: uuid.UUID, amount: i
         to_wallet_id=wallet.id,
         amount=amount,
         balance=wallet.balance,
+        created_at=transfer.created_at,
+    )
+    session.commit()
+    return result
+
+
+def transfer(session: Session, user_id: uuid.UUID, data: TransferCreate) -> TransferOut:
+    # Naive on purpose: nothing stops two requests from reading the same balance.
+    source = session.get(Wallet, data.from_wallet_id)
+    target = session.get(Wallet, data.to_wallet_id)
+    if source is None or source.owner_id != user_id or target is None:
+        raise HTTPException(404, "wallet not found")
+    if source.balance < data.amount:
+        raise HTTPException(409, "insufficient funds")
+
+    transfer = Transfer(from_wallet_id=source.id, to_wallet_id=target.id, amount=data.amount)
+    source.balance -= data.amount
+    target.balance += data.amount
+    session.add(transfer)
+    session.flush()  # the ledger entries refer to the transfer row
+    for wallet, delta in ((source, -data.amount), (target, data.amount)):
+        session.add(
+            LedgerEntry(
+                transfer_id=transfer.id,
+                wallet_id=wallet.id,
+                delta=delta,
+                balance_after=wallet.balance,
+            )
+        )
+    # built before the commit: afterwards the balance may already have moved on
+    result = TransferOut(
+        id=transfer.id,
+        from_wallet_id=source.id,
+        to_wallet_id=target.id,
+        amount=data.amount,
+        balance=source.balance,
         created_at=transfer.created_at,
     )
     session.commit()
