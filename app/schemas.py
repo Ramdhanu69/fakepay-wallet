@@ -60,3 +60,12 @@ class WalletOut(BaseModel):
 
 class TopUpCreate(RequestBody):
     amount: Amount
+
+
+class TransferOut(BaseModel):
+    id: uuid.UUID
+    from_wallet_id: uuid.UUID | None  # null for a top-up
+    to_wallet_id: uuid.UUID
+    amount: int
+    balance: int  # the caller's wallet after this transfer, never the recipient's
+    created_at: datetime
