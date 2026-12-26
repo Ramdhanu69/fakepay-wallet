@@ -61,3 +61,20 @@ def test_same_key_with_a_different_body_rejected(client, alice, session, wallets
     assert response.status_code == 422
     assert get_balance(client, alice, source) == 900
     assert_invariants(session)
+
+
+def test_two_users_can_use_the_same_key(client, alice, bob, session, wallets):
+    source, target = wallets
+    top_up(client, bob, target, 500)
+
+    from_alice = send(client, alice, source, target, 100, KEY)
+    copied_by_bob = send(client, bob, source, target, 100, KEY)
+    from_bob = send(client, bob, target, source, 50, KEY)
+
+    assert from_alice.status_code == 201
+    assert copied_by_bob.status_code == 404  # not a replay of Alice's response
+    assert from_bob.status_code == 201
+    assert "Idempotent-Replayed" not in from_bob.headers
+    assert from_bob.json()["id"] != from_alice.json()["id"]
+    assert get_balance(client, alice, source) == 950
+    assert_invariants(session)
