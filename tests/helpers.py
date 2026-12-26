@@ -34,3 +34,8 @@ def assert_invariants(session) -> None:
     assert balances == {wallet_id: deltas.get(wallet_id, 0) for wallet_id in balances}
     assert sum(balances.values()) == topped_up
     assert all(balance >= 0 for balance in balances.values())
+
+
+def send(client, headers, source_id, target_id, amount):
+    body = {"from_wallet_id": source_id, "to_wallet_id": target_id, "amount": amount}
+    return client.post("/transfers", json=body, headers=headers)
