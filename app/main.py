@@ -6,7 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import Settings
 from app.db import make_engine, make_session_factory
-from app.routers import auth, wallets
+from app.routers import auth, transfers, wallets
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -23,6 +23,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.jwt_secret = settings.jwt_secret.get_secret_value()
     app.include_router(auth.router)
     app.include_router(wallets.router)
+    app.include_router(transfers.router)
 
     @app.get("/health")
     def health():
