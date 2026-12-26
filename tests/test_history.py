@@ -44,3 +44,32 @@ def test_out_of_range_page_rejected(client, alice, params):
     wallet_id = create_wallet(client, alice)
 
     assert get_entries(client, alice, wallet_id, **params).status_code == 422
+
+
+def test_history_never_shows_the_counterpartys_balance(client, alice, bob):
+    mine, other = create_wallet(client, alice), create_wallet(client, bob)
+    top_up(client, alice, mine, 54321)
+    send(client, alice, mine, other, 100)
+
+    response = get_entries(client, bob, other)
+
+    assert response.json()[0].keys() == {
+        "id",
+        "transfer_id",
+        "counterparty_wallet_id",
+        "delta",
+        "balance_after",
+        "created_at",
+    }
+    assert response.json()[0]["balance_after"] == 100
+    assert "54221" not in response.text
+
+
+def test_cannot_read_another_users_history(client, alice, bob):
+    wallet_id = create_wallet(client, alice)
+    top_up(client, alice, wallet_id, 100)
+
+    response = get_entries(client, bob, wallet_id)
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "wallet not found"}
