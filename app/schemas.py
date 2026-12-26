@@ -81,3 +81,12 @@ class TransferCreate(RequestBody):
         if self.from_wallet_id == self.to_wallet_id:
             raise ValueError("cannot transfer to the same wallet")
         return self
+
+
+class EntryOut(BaseModel):
+    id: int
+    transfer_id: uuid.UUID
+    counterparty_wallet_id: uuid.UUID | None  # null for a top-up
+    delta: int
+    balance_after: int  # of the wallet being listed, never the counterparty's
+    created_at: datetime
