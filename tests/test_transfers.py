@@ -1,5 +1,8 @@
 import pytest
 from helpers import assert_invariants, create_wallet, get_balance, send, top_up
+from sqlalchemy import select
+
+from app.models import Transfer
 
 
 @pytest.fixture
@@ -21,4 +24,17 @@ def test_transfer_moves_money(client, alice, bob, session, wallets):
     assert (body["amount"], body["balance"]) == (300, 700)
     assert get_balance(client, alice, source) == 700
     assert get_balance(client, bob, target) == 300
+    assert_invariants(session)
+
+
+def test_insufficient_funds_changes_nothing(client, alice, bob, session, wallets):
+    source, target = wallets
+
+    response = send(client, alice, source, target, 1001)
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "insufficient funds"}
+    assert get_balance(client, alice, source) == 1000
+    assert get_balance(client, bob, target) == 0
+    assert session.scalars(select(Transfer).where(Transfer.from_wallet_id.is_not(None))).all() == []
     assert_invariants(session)
