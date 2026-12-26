@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from app.models import IdempotencyKey, Transfer, User, Wallet
+from app.models import IdempotencyKey, LedgerEntry, Transfer, User, Wallet
 
 
 def add_user(session, email="a@example.com") -> User:
@@ -57,3 +57,44 @@ def test_duplicate_idempotency_key_rejected(session):
     session.add(IdempotencyKey(user_id=user.id, key="key-0001", request_hash="x"))
 
     assert_violates("pk_idempotency_keys", session.flush)
+
+
+def add_transfer(session) -> Transfer:
+    transfer = Transfer(to_wallet_id=add_wallet(session).id, amount=100)
+    session.add(transfer)
+    session.flush()
+    return transfer
+
+
+def add_entry(session, transfer, delta=100, balance_after=100) -> None:
+    session.add(
+        LedgerEntry(
+            transfer_id=transfer.id,
+            wallet_id=transfer.to_wallet_id,
+            delta=delta,
+            balance_after=balance_after,
+        )
+    )
+    session.flush()
+
+
+def test_zero_ledger_delta_rejected(session):
+    transfer = add_transfer(session)
+
+    assert_violates("ck_ledger_entries_delta_not_zero", lambda: add_entry(session, transfer, 0))
+
+
+def test_negative_ledger_balance_rejected(session):
+    transfer = add_transfer(session)
+
+    assert_violates(
+        "ck_ledger_entries_balance_after_not_negative",
+        lambda: add_entry(session, transfer, balance_after=-1),
+    )
+
+
+def test_second_ledger_entry_for_same_transfer_and_wallet_rejected(session):
+    transfer = add_transfer(session)
+    add_entry(session, transfer)
+
+    assert_violates("uq_ledger_entries_transfer_id_wallet_id", lambda: add_entry(session, transfer))
