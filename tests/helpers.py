@@ -14,8 +14,14 @@ def create_wallet(client, headers, name="main") -> str:
     return response.json()["id"]
 
 
-def top_up(client, headers, wallet_id, amount):
-    return client.post(f"/wallets/{wallet_id}/topup", json={"amount": amount}, headers=headers)
+def with_key(headers, key=None) -> dict[str, str]:
+    """Add an Idempotency-Key, a new one unless given."""
+    return headers | {"Idempotency-Key": key or str(uuid.uuid4())}
+
+
+def top_up(client, headers, wallet_id, amount, key=None):
+    url = f"/wallets/{wallet_id}/topup"
+    return client.post(url, json={"amount": amount}, headers=with_key(headers, key))
 
 
 def get_balance(client, headers, wallet_id) -> int:
@@ -38,11 +44,6 @@ def assert_invariants(session) -> None:
     assert balances == {wallet_id: deltas.get(wallet_id, 0) for wallet_id in balances}
     assert sum(balances.values()) == topped_up
     assert all(balance >= 0 for balance in balances.values())
-
-
-def with_key(headers, key=None) -> dict[str, str]:
-    """Add an Idempotency-Key, a new one unless given."""
-    return headers | {"Idempotency-Key": key or str(uuid.uuid4())}
 
 
 def send(client, headers, source_id, target_id, amount, key=None):

@@ -1,11 +1,13 @@
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 
-from app.deps import CurrentUser, SessionDep
+from app.deps import CurrentUser, IdempotencyKeyHeader, SessionDep
 from app.models import Wallet
 from app.schemas import TopUpCreate, TransferOut, WalletCreate, WalletOut
 from app.services import transfers, wallets
+from app.services.idempotency import hash_request, run_once
 
 router = APIRouter(prefix="/wallets", tags=["wallets"])
 
@@ -25,8 +27,20 @@ def get_wallet(wallet_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> 
     return wallets.get_owned_wallet(session, user.id, wallet_id)
 
 
-@router.post("/{wallet_id}/topup", status_code=201)
+@router.post("/{wallet_id}/topup", status_code=201, response_model=TransferOut)
 def top_up(
-    wallet_id: uuid.UUID, data: TopUpCreate, user: CurrentUser, session: SessionDep
-) -> TransferOut:
-    return transfers.top_up(session, user.id, wallet_id, data.amount)
+    wallet_id: uuid.UUID,
+    data: TopUpCreate,
+    request: Request,
+    user: CurrentUser,
+    key: IdempotencyKeyHeader,
+    session: SessionDep,
+) -> JSONResponse:
+    request_hash = hash_request(request.method, request.url.path, data.model_dump(mode="json"))
+    return run_once(
+        session,
+        user.id,
+        key,
+        request_hash,
+        lambda: transfers.top_up(session, user.id, wallet_id, data.amount),
+    )

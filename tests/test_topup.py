@@ -57,3 +57,12 @@ def test_invariant_check_notices_money_from_nowhere(client, alice, session):
 
     with pytest.raises(AssertionError):
         assert_invariants(session)
+
+
+def test_top_up_without_idempotency_key_rejected(client, alice):
+    wallet_id = create_wallet(client, alice)
+
+    response = client.post(f"/wallets/{wallet_id}/topup", json={"amount": 100}, headers=alice)
+
+    assert response.status_code == 400
+    assert get_balance(client, alice, wallet_id) == 0
